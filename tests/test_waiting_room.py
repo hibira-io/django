@@ -107,3 +107,48 @@ def test_middleware_protects_prefixes():
     req = rf.get("/drop/a")
     req.COOKIES["hibira_wr_presale"] = fresh()
     assert mw(req).content == b"ok"
+
+
+def _view(request):
+    return HttpResponse("fail_open" if getattr(request, "hibira_fail_open", False) else "pass")
+
+
+def test_fail_open_lets_visitors_through_when_the_waiting_page_is_down(monkeypatch):
+    from django_hibira import waiting_room as wr
+
+    wr._probes.clear()
+    calls = []
+
+    def down(url, timeout):
+        calls.append((url, timeout))
+        return 522
+
+    monkeypatch.setattr(wr, "probe", down)
+    view = waiting_room("presale", fail_open=True)(_view)
+    assert view(rf.get("/drop")).content == b"fail_open"
+    assert view(rf.post("/drop")).content == b"fail_open"
+    assert len(calls) == 1 and calls[0][0].endswith("/waitroom/key_1/presale") and calls[0][1] == 1.5
+
+
+def test_fail_open_errors_count_as_down_and_up_keeps_the_queue(monkeypatch):
+    from django_hibira import waiting_room as wr
+
+    wr._probes.clear()
+
+    def boom(url, timeout):
+        raise TimeoutError
+
+    monkeypatch.setattr(wr, "probe", boom)
+    assert waiting_room("err", fail_open=True)(_view)(rf.get("/drop")).content == b"fail_open"
+    monkeypatch.setattr(wr, "probe", lambda u, t: 200)
+    assert waiting_room("up", fail_open=True)(_view)(rf.get("/drop")).status_code == 302
+
+
+def test_fail_open_from_settings(monkeypatch):
+    from django_hibira import waiting_room as wr
+
+    wr._probes.clear()
+    monkeypatch.setattr(wr, "probe", lambda u, t: 503)
+    with override_settings(HIBIRA={"APP_ID": "app_1", "KEY": "key_1", "SECRET": "secret_1", "WAITING_ROOM_FAIL_OPEN": True}):
+        assert waiting_room("presale")(_view)(rf.get("/drop")).content == b"fail_open"
+    assert waiting_room("presale")(_view)(rf.get("/drop")).status_code == 302

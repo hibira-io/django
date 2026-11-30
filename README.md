@@ -263,6 +263,15 @@ for 30 minutes by default and works in any browser; if each queue number may
 check out once, record `request.hibira_pass.ticket_id` and refuse a repeat.
 `verify_pass(token, secret, room=...)` checks a pass anywhere else.
 
+Set `HIBIRA["WAITING_ROOM_FAIL_OPEN"] = True` (or `HIBIRA_WAITING_ROOM_FAIL_OPEN=1`)
+to let visitors without a pass through when the waiting page can't be reached:
+before sending a visitor to the queue, the middleware checks the room's status
+URL (`WAITING_ROOM_FAIL_OPEN_TIMEOUT`, 1.5 s by default, cached for 15 s). A
+timeout, network error or 5xx lets the request through with
+`request.hibira_fail_open = True` and no `request.hibira_pass`. It is off by
+default, so the queue stays strict unless you choose availability over order.
+`@waiting_room("presale", fail_open=True)` turns it on for one view.
+
 ## Live Chat
 
 Put the [Hibira Live Chat](https://chat.hibira.io) widget on your pages, and
@@ -301,6 +310,8 @@ environment variables.
 | `ENABLED` | | on when the credentials are set; `False` turns sending off |
 | `CLIENT_OPTIONS` | | `{}`, extra `hibira.Client` arguments such as `timeout` |
 | `WAITING_ROOMS` | | `{}`, path prefix → room for `WaitingRoomMiddleware` |
+| `WAITING_ROOM_FAIL_OPEN` | `HIBIRA_WAITING_ROOM_FAIL_OPEN` | `False`, let visitors in when the waiting page can't be reached |
+| `WAITING_ROOM_FAIL_OPEN_TIMEOUT` | | `1.5` seconds for that check |
 | `LIVECHAT_WORKSPACE`, `LIVECHAT_IDENTITY_SECRET` | `HIBIRA_LIVECHAT_WORKSPACE`, `HIBIRA_LIVECHAT_IDENTITY_SECRET` | none: `{% hibira_live_chat %}` renders nothing without a workspace |
 
 Use the HOST shown on your app page if the app lives outside the default region.
@@ -348,7 +359,7 @@ pytest
 
 django-hibira 讓一般的 Django（WSGI）專案不必架 Django Channels、ASGI 伺服器或 Redis，就能讓頁面即時更新。在 model 上加一行 `@broadcasts(to="room", target="messages")`，新增、修改、刪除資料時，所有開著該頁面的瀏覽器會自動插入、替換或移除對應的 HTML 片段；也可以用 `broadcast_append` 等函式從 view、Celery 任務或管理指令推送任何模板片段。廣播會等交易 commit 後才送出，並支援 htmx、Turbo 8、私有/presence 頻道授權、webhook 驗證與推播 token。到 [hibira.io/portal](https://hibira.io/portal) 建立 app（免費方案不需信用卡），設定 `HIBIRA_APP_ID`、`HIBIRA_APP_KEY`、`HIBIRA_APP_SECRET` 即可開始。
 
-等候室（waiting room）：在搶票或限量開賣的 view 加上 `@waiting_room("presale")`，或在 `MIDDLEWARE` 加 `WaitingRoomMiddleware` 並設定 `HIBIRA["WAITING_ROOMS"]`，沒有 pass 的訪客會被導到 Hibira 託管的排隊頁，輪到時帶著簽名 pass 回來並存成 HttpOnly cookie。
+等候室（waiting room）：在搶票或限量開賣的 view 加上 `@waiting_room("presale")`，或在 `MIDDLEWARE` 加 `WaitingRoomMiddleware` 並設定 `HIBIRA["WAITING_ROOMS"]`，沒有 pass 的訪客會被導到 Hibira 託管的排隊頁，輪到時帶著簽名 pass 回來並存成 HttpOnly cookie。設定 `WAITING_ROOM_FAIL_OPEN = True` 後，若 Hibira 排隊頁連不上（逾時、網路錯誤或 5xx），訪客會直接放行（`request.hibira_fail_open`），預設關閉。
 
 Live Chat：在頁尾加 `{% hibira_live_chat %}` 就會放上 Hibira Live Chat 聊天視窗；設定 `LIVECHAT_IDENTITY_SECRET` 後，已登入的使用者會以 HMAC 簽名的身分聊天，客服收件匣看得到他的姓名與 email，別人也無法冒充。
 

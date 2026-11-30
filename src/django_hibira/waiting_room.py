@@ -15,6 +15,11 @@ A visitor without a valid pass is redirected to the hosted waiting page
 (non-GET requests get a 403). When it's their turn the page sends them back
 with ``?hibira_pass=...``, which is checked, stored in an HttpOnly cookie
 (``hibira_wr_<room>``), and removed from the URL.
+
+With ``HIBIRA["WAITING_ROOM_FAIL_OPEN"] = True`` (or
+``HIBIRA_WAITING_ROOM_FAIL_OPEN=true``), a visitor without a pass is let
+through (``request.hibira_fail_open`` is True) when the waiting page doesn't
+answer, instead of being sent to a page that won't load.
 """
 
 from __future__ import annotations
@@ -25,7 +30,10 @@ import functools
 import hashlib
 import hmac
 import json
+import threading
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -119,6 +127,47 @@ def waiting_room_url(room: str, return_url: str | None = None, *, app_key: str |
     return url + ("?" + urlencode(query) if query else "")
 
 
+_probes: dict[str, tuple[bool, float]] = {}
+_probes_lock = threading.Lock()
+
+
+def _http_status(url: str, timeout: float) -> int:
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return int(res.status)
+    except urllib.error.HTTPError as e:
+        return int(e.code)
+
+
+#: Returns the HTTP status of a GET, or raises. Tests replace it.
+probe: Callable[[str, float], int] = _http_status
+
+
+def reachable(room: str, *, app_key: str | None = None, host: str | None = None,
+              timeout: float | None = None, now: float | None = None) -> bool:
+    """Whether the room's waiting page answers: GET <host>/waitroom/<key>/<room>
+    within ``timeout`` seconds and not a 5xx. Kept 15 seconds per room."""
+    s = get_settings()
+    key = app_key or s.key or ""
+    url = f"{(host or _default_host()).rstrip('/')}/waitroom/{quote(key, safe='')}/{quote(room, safe='')}"
+    t = time.time() if now is None else now
+    with _probes_lock:
+        hit = _probes.get(url)
+        if hit is not None and hit[1] > t:
+            return hit[0]
+    try:
+        status = probe(url, s.waiting_room_fail_open_timeout if timeout is None else timeout)
+        ok = 0 < status < 500
+    except Exception:  # noqa: BLE001 - any failure to reach the page counts as down
+        ok = False
+    with _probes_lock:
+        if len(_probes) > 256:
+            _probes.clear()
+        _probes[url] = (ok, t + 15)
+    return ok
+
+
 def _without_pass(request: HttpRequest) -> str:
     query = [(k, v) for k, v in parse_qsl(request.META.get("QUERY_STRING", ""), keep_blank_values=True) if k != PARAM]
     return request.build_absolute_uri(request.path) + ("?" + urlencode(query) if query else "")
@@ -126,7 +175,7 @@ def _without_pass(request: HttpRequest) -> str:
 
 def check(request: HttpRequest, room: str, *, secret: str | Iterable[str] | None = None,
           app_key: str | None = None, host: str | None = None, lang: str | None = None,
-          cookie_name: str | None = None) -> HttpResponse | None:
+          cookie_name: str | None = None, fail_open: bool | None = None) -> HttpResponse | None:
     """Returns None to let the request through (and sets ``request.hibira_pass``),
     or the response to send instead: a redirect to the queue, a redirect that
     stores a fresh pass, or a 403 for a non-GET request without a pass."""
@@ -152,6 +201,11 @@ def check(request: HttpRequest, room: str, *, secret: str | Iterable[str] | None
     claims = verify_pass(request.COOKIES.get(name), secret, room=room, app_id=app_id)
     if claims:
         request.hibira_pass = claims  # type: ignore[attr-defined]
+        return None
+    if (s.waiting_room_fail_open if fail_open is None else fail_open) and not reachable(
+        room, app_key=app_key, host=host
+    ):
+        request.hibira_fail_open = True  # type: ignore[attr-defined]
         return None
     if request.method not in ("GET", "HEAD"):
         response = JsonResponse({"error": "waiting_room", "message": "join the waiting room first"}, status=403)
@@ -194,4 +248,4 @@ class WaitingRoomMiddleware:
         return self.get_response(request)
 
 
-__all__ = ["Pass", "WaitingRoomMiddleware", "check", "verify_pass", "waiting_room", "waiting_room_url"]
+__all__ = ["Pass", "WaitingRoomMiddleware", "check", "reachable", "verify_pass", "waiting_room", "waiting_room_url"]
