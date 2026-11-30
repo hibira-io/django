@@ -35,6 +35,7 @@ ENV = {
     "PUSH_ENDPOINT": "HIBIRA_PUSH_ENDPOINT",
     "LIVECHAT_WORKSPACE": "HIBIRA_LIVECHAT_WORKSPACE",
     "LIVECHAT_IDENTITY_SECRET": "HIBIRA_LIVECHAT_IDENTITY_SECRET",
+    "WAITING_ROOM_FAIL_OPEN": "HIBIRA_WAITING_ROOM_FAIL_OPEN",
 }
 
 DEFAULTS: dict[str, Any] = {
@@ -56,6 +57,10 @@ DEFAULTS: dict[str, Any] = {
     "CLIENT_OPTIONS": {},
     # Waiting rooms for WaitingRoomMiddleware: {"/drop/": "presale"}.
     "WAITING_ROOMS": {},
+    # Let visitors without a pass through when the waiting page doesn't
+    # answer within WAITING_ROOM_FAIL_OPEN_TIMEOUT seconds (or answers 5xx).
+    "WAITING_ROOM_FAIL_OPEN": False,
+    "WAITING_ROOM_FAIL_OPEN_TIMEOUT": 1.5,
     # False turns every broadcast and trigger into a no-op (handy for
     # management commands and data migrations). None means "on when the
     # credentials are set".
@@ -85,6 +90,8 @@ class Settings:
     waiting_rooms: dict[str, str]
     livechat_workspace: str | None = None
     livechat_identity_secret: str | None = None
+    waiting_room_fail_open: bool = False
+    waiting_room_fail_open_timeout: float = 1.5
 
     @property
     def configured(self) -> bool:
@@ -170,4 +177,6 @@ def get_settings() -> Settings:
         waiting_rooms=dict(_raw("WAITING_ROOMS", user) or {}),
         livechat_workspace=_blank(_raw("LIVECHAT_WORKSPACE", user)),
         livechat_identity_secret=_blank(_raw("LIVECHAT_IDENTITY_SECRET", user)),
+        waiting_room_fail_open=str(_raw("WAITING_ROOM_FAIL_OPEN", user)).lower() not in FALSE | {"none", ""},
+        waiting_room_fail_open_timeout=float(_raw("WAITING_ROOM_FAIL_OPEN_TIMEOUT", user)),
     )
