@@ -53,16 +53,31 @@ def channel_auth(request: HttpRequest) -> HttpResponse:
     """
     channel = request.POST.get("channel_name", "")
     socket_id = request.POST.get("socket_id", "")
+    if _is_live_admin_channel(channel):
+        from .live_admin.channels import authorize as authorize_admin
+
+        result = authorize_admin(request, channel)
+        return _sign(channel, socket_id, result)
     authorize = get_settings().authorize_channel
     if authorize is None or streams.is_stream_channel(channel):
         return HttpResponseForbidden()
     if not channel.startswith(("private-", "presence-")):
         return HttpResponseForbidden()
 
-    result = authorize(request, channel)
+    return _sign(channel, socket_id, authorize(request, channel))
+
+
+def _is_live_admin_channel(channel: str) -> bool:
+    from django.apps import apps
+
+    return channel.startswith(("private-hibira-admin-", "presence-hibira-admin-")) and apps.is_installed(
+        "django_hibira.live_admin"
+    )
+
+
+def _sign(channel: str, socket_id: str, result: Any) -> HttpResponse:
     if not result:
         return HttpResponseForbidden()
-
     try:
         if channel.startswith("presence-"):
             if not isinstance(result, dict) or result.get("user_id") in (None, ""):

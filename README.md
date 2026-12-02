@@ -18,6 +18,8 @@ verifies webhooks and serves push notification tokens.
   tasks, management commands or the shell.
 - **Waits for the commit**: nothing is sent for a rolled-back transaction.
 - **Works with htmx** (new fragments are processed) and Turbo 8 (refreshes morph).
+- **Live Django admin**: who's online, edit locks, change lists that refresh
+  and toasts, for the stock admin and django-unfold.
 - **No build step**: one script tag, pusher-js included.
 
 Supports Django 4.2, 5.1, 5.2, 6.0 and 6.1 on Python 3.10+.
@@ -293,6 +295,107 @@ them. Options: `{% hibira_live_chat color="#0a7" lang="ja" launcher=False %}`.
 In an SPA, `django_hibira.livechat.identity(request.user)` returns the fields
 for `HibiraLiveChat.identify()`.
 
+## Live Django admin
+
+Django's admin has no idea who else is using it. Two people open the same
+record, both save, and the second save quietly undoes the first. A change
+list stays as it was until someone reloads it.
+
+`django_hibira.live_admin` fixes that for the stock admin and for themes such
+as [django-unfold](https://github.com/unfoldadmin/django-unfold), with no
+template overrides:
+
+- **Who's online.** A count next to the user menu, and the list of everyone
+  who has the admin open.
+- **Who's here.** Avatars of everyone else on the same page.
+- **Edit locks.** The first person on a change form edits it. Anyone who
+  opens it after them sees who is editing, and the form's fields and save
+  buttons are off until that person leaves, when it unlocks by itself.
+  "Edit anyway" is there when it's needed. No lock table and no heartbeat
+  polling: a closed tab gives the record up at once.
+- **Saved by someone else.** A change form says so when the record is saved
+  or deleted somewhere else (another admin, an API, a Celery task, the
+  shell), with a Reload button.
+- **Live change lists.** Lists refresh in place when rows are added, saved or
+  deleted, and the changed rows light up. While someone has rows ticked or is
+  typing in a list-editable field, a "3 rows changed · Refresh" pill waits
+  instead.
+- **Toasts.** `notify(user, "...")` from anywhere in your code shows a toast
+  on every admin page that user has open.
+
+| Edit lock (stock admin) | Edit lock (django-unfold, dark) |
+| --- | --- |
+| ![Mei Lin is editing this product; saving is off until she leaves](docs/admin/classic-lock.png) | ![The same lock banner in django-unfold's dark theme](docs/admin/unfold-dark-lock.png) |
+| **Live change list** | **Who's online** |
+| ![The product list refreshed on its own and the changed row is highlighted](docs/admin/classic-list-flash.png) | ![Three people online, listed under the online count](docs/admin/unfold-online.png) |
+
+### Setup
+
+```python
+# settings.py
+INSTALLED_APPS = [
+    # ...
+    "django.contrib.admin",
+    "django_hibira",
+    "django_hibira.live_admin",
+]
+
+MIDDLEWARE = [
+    # ...
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_hibira.live_admin.middleware.LiveAdminMiddleware",
+]
+```
+
+`django_hibira.urls` must be included (see [Install](#install)). That's all:
+the middleware adds the scripts to admin pages for staff users. Each open
+admin tab is one Hibira connection, so the free plan's 100 connections cover
+most admin teams.
+
+Every model registered in an admin site is live. To leave one out, set
+`hibira_live = False` on its `ModelAdmin` (or `hibira_lock = False` to keep
+everything but the lock), or list it in `HIBIRA["ADMIN"]["EXCLUDE"]`.
+
+Lists and records are told about changes through `post_save` and
+`post_delete`, once per model per transaction after it commits. Bulk changes
+send no signals, so tell the admin yourself:
+
+```python
+from django_hibira.live_admin import changed, notify
+
+Order.objects.filter(status="new").update(status="paid")
+changed(Order)                       # change lists refresh
+changed(Order, [order.pk])           # or name the rows
+
+notify(order.assignee, f"Order {order.number} was paid", title="Orders",
+       level="success", url=f"/admin/shop/order/{order.pk}/change/")
+notify(User.objects.filter(is_staff=True), "Deploy at 17:00")
+```
+
+Toasts reach pages that are open now; use Django's messages or your own model
+for anything that must be kept.
+
+### Settings
+
+All optional, in `HIBIRA["ADMIN"]`:
+
+| Key | Default | |
+|---|---|---|
+| `ONLINE` | `True` | Online count and list |
+| `PRESENCE` | `True` | Avatars of others on the page |
+| `LOCKS` | `True` | Edit locks on change forms |
+| `LIVE_LISTS` | `True` | Change lists refresh |
+| `LIVE_RECORDS` | `True` | Change forms say when someone else saved |
+| `NOTIFICATIONS` | `True` | `notify()` toasts |
+| `EXCLUDE` | `[]` | `"app_label.model_name"` or `"app_label"` to leave out |
+| `PERMISSION` | `is_active and is_staff` | Callable or dotted path taking `request` |
+| `USER_INFO` | full name or username | Callable or dotted path taking `user`, returning `{"name": ..., "avatar": url}` |
+
+Users see a record's room only with its view or change permission, and only
+users with change permission take the lock. The lock is a courtesy shown in
+the browser, not a database lock: it stops people saving over each other,
+not a determined user.
+
 ## Settings
 
 Everything goes in one optional `HIBIRA` dict. Connection settings fall back to
@@ -312,6 +415,7 @@ environment variables.
 | `WAITING_ROOMS` | | `{}`, path prefix → room for `WaitingRoomMiddleware` |
 | `WAITING_ROOM_FAIL_OPEN` | `HIBIRA_WAITING_ROOM_FAIL_OPEN` | `False`, let visitors in when the waiting page can't be reached |
 | `WAITING_ROOM_FAIL_OPEN_TIMEOUT` | | `1.5` seconds for that check |
+| `ADMIN` | | `{}`, see [Live Django admin](#live-django-admin) |
 | `LIVECHAT_WORKSPACE`, `LIVECHAT_IDENTITY_SECRET` | `HIBIRA_LIVECHAT_WORKSPACE`, `HIBIRA_LIVECHAT_IDENTITY_SECRET` | none: `{% hibira_live_chat %}` renders nothing without a workspace |
 
 Use the HOST shown on your app page if the app lives outside the default region.
@@ -362,6 +466,8 @@ django-hibira 讓一般的 Django（WSGI）專案不必架 Django Channels、ASG
 等候室（waiting room）：在搶票或限量開賣的 view 加上 `@waiting_room("presale")`，或在 `MIDDLEWARE` 加 `WaitingRoomMiddleware` 並設定 `HIBIRA["WAITING_ROOMS"]`，沒有 pass 的訪客會被導到 Hibira 託管的排隊頁，輪到時帶著簽名 pass 回來並存成 HttpOnly cookie。設定 `WAITING_ROOM_FAIL_OPEN = True` 後，若 Hibira 排隊頁連不上（逾時、網路錯誤或 5xx），訪客會直接放行（`request.hibira_fail_open`），預設關閉。
 
 Live Chat：在頁尾加 `{% hibira_live_chat %}` 就會放上 Hibira Live Chat 聊天視窗；設定 `LIVECHAT_IDENTITY_SECRET` 後，已登入的使用者會以 HMAC 簽名的身分聊天，客服收件匣看得到他的姓名與 email，別人也無法冒充。
+
+Django admin 即時功能：在 `INSTALLED_APPS` 加 `django_hibira.live_admin`、在 `MIDDLEWARE` 加 `LiveAdminMiddleware`，原生 admin 和 django-unfold 都能用，不用改模板。右上角顯示目前有誰在後台；同一頁有誰也在看會顯示頭像；先打開編輯頁的人取得編輯權，後來的人看到「某某正在編輯」，欄位和儲存按鈕先鎖住，對方一離開就自動解鎖（也可以按「仍要編輯」）。資料被別人（其他管理員、API、Celery、shell）存檔或刪除時，編輯頁會提示並提供重新載入；列表頁在有資料新增、修改、刪除時自動刷新並標示變動的列。程式裡呼叫 `notify(user, "...")` 就能在對方開著的後台頁面跳出通知。
 
 ## License
 

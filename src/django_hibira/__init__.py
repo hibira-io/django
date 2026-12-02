@@ -22,7 +22,7 @@ from .streams import (
     trigger,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 def get_client() -> Any:

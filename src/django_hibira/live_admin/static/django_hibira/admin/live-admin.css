@@ -1,0 +1,129 @@
+/*! django-hibira live admin | MIT | https://hibira.io */
+:root {
+  --hibira-accent: var(--color-primary-600, var(--primary, #417690));
+  --hibira-fg: var(--body-fg, #1f2937);
+  --hibira-muted: var(--body-quiet-color, #6b7280);
+  --hibira-bg: var(--body-bg, #ffffff);
+  --hibira-border: var(--hairline-color, rgba(0, 0, 0, 0.12));
+  --hibira-warning-bg: #fff7e0;
+  --hibira-warning-fg: #6b4b00;
+  --hibira-error-bg: #fdecec;
+  --hibira-error-fg: #8a1c1c;
+  --hibira-info-bg: #e9f5ee;
+  --hibira-info-fg: #1d5b3a;
+  --hibira-flash: rgba(255, 213, 79, 0.35);
+}
+html.dark, html[data-theme="dark"] {
+  --hibira-fg: #e5e7eb;
+  --hibira-muted: #9ca3af;
+  --hibira-bg: #1f2430;
+  --hibira-border: rgba(255, 255, 255, 0.14);
+  --hibira-warning-bg: rgba(250, 204, 21, 0.14);
+  --hibira-warning-fg: #fde68a;
+  --hibira-error-bg: rgba(248, 113, 113, 0.16);
+  --hibira-error-fg: #fecaca;
+  --hibira-info-bg: rgba(74, 222, 128, 0.14);
+  --hibira-info-fg: #bbf7d0;
+  --hibira-flash: rgba(250, 204, 21, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    --hibira-fg: #e5e7eb;
+    --hibira-muted: #9ca3af;
+    --hibira-bg: #1f2430;
+    --hibira-border: rgba(255, 255, 255, 0.14);
+    --hibira-warning-bg: rgba(250, 204, 21, 0.14);
+    --hibira-warning-fg: #fde68a;
+    --hibira-error-bg: rgba(248, 113, 113, 0.16);
+    --hibira-error-fg: #fecaca;
+    --hibira-info-bg: rgba(74, 222, 128, 0.14);
+    --hibira-info-fg: #bbf7d0;
+    --hibira-flash: rgba(250, 204, 21, 0.18);
+  }
+}
+
+.hibira-bar { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hibira-bar:empty { display: none; }
+.hibira-bar:not(:empty) { margin-bottom: 14px; }
+
+.hibira-avatars { display: inline-flex; align-items: center; gap: 4px; }
+.hibira-avatars[hidden] { display: none; }
+.hibira-avatars-label { font-size: 12px; color: var(--hibira-muted); margin-right: 4px; }
+
+.hibira-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex: none;
+  font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.02em;
+  color: #fff; background: hsl(var(--hibira-hue, 210) 55% 45%);
+  box-shadow: 0 0 0 2px var(--hibira-bg);
+}
+.hibira-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.hibira-avatars .hibira-avatar + .hibira-avatar { margin-left: -8px; }
+.hibira-avatar-editing { box-shadow: 0 0 0 2px var(--hibira-bg), 0 0 0 4px #f59e0b; }
+
+.hibira-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1 1 100%;
+  padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+}
+.hibira-banner-body { flex: 1 1 260px; }
+.hibira-banner-warning { background: var(--hibira-warning-bg); color: var(--hibira-warning-fg); }
+.hibira-banner-error { background: var(--hibira-error-bg); color: var(--hibira-error-fg); }
+.hibira-banner-info { background: var(--hibira-info-bg); color: var(--hibira-info-fg); }
+
+.hibira-button {
+  appearance: none; cursor: pointer; border-radius: 6px; padding: 5px 12px;
+  font: 500 13px/1.3 inherit; border: 1px solid currentColor; background: transparent; color: inherit;
+}
+.hibira-button-primary { background: var(--hibira-accent); border-color: var(--hibira-accent); color: #fff; }
+.hibira-button:focus-visible { outline: 2px solid var(--hibira-accent); outline-offset: 2px; }
+
+.hibira-pill {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px;
+  border-radius: 999px; font-size: 13px; color: var(--hibira-fg);
+  background: var(--hibira-bg); border: 1px solid var(--hibira-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+form.hibira-locked fieldset, form.hibira-locked .inline-group { opacity: 0.7; }
+
+tr.hibira-flash > td, tr.hibira-flash > th { background: var(--hibira-flash) !important; transition: background 0.6s; }
+
+/* Who's online */
+.hibira-online { position: relative; display: inline-block; margin-right: 12px; vertical-align: middle; }
+.hibira-online-unfold { margin: 0 12px 0 auto; }
+.hibira-online-floating { position: fixed; left: 16px; bottom: 16px; z-index: 1000; }
+.hibira-online-button {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px; border-radius: 999px; font: 500 12px/1.4 inherit;
+  color: inherit; background: rgba(127, 127, 127, 0.14); border: 0;
+}
+.hibira-online-unfold .hibira-online-button { color: var(--hibira-fg); }
+.hibira-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+.hibira-dot-off { background: #9ca3af; box-shadow: none; }
+.hibira-online-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; min-width: 220px; max-height: 60vh; overflow: auto;
+  padding: 8px; border-radius: 10px; text-align: left; text-transform: none; letter-spacing: normal;
+  background: var(--hibira-bg); color: var(--hibira-fg); border: 1px solid var(--hibira-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.hibira-online-floating .hibira-online-panel { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
+.hibira-online-panel[hidden] { display: none; }
+.hibira-online-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--hibira-muted); padding: 4px 6px 8px; }
+.hibira-online-row { display: flex; align-items: center; gap: 10px; padding: 5px 6px; font-size: 13px; }
+
+/* Toasts */
+.hibira-toasts { position: fixed; bottom: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
+.hibira-toast {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 36px 12px 14px;
+  border-radius: 10px; font-size: 13px; line-height: 1.4; text-decoration: none !important;
+  color: var(--hibira-fg) !important; background: var(--hibira-bg); border: 1px solid var(--hibira-border);
+  border-left: 4px solid var(--hibira-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.hibira-toast-success { border-left-color: #16a34a; }
+.hibira-toast-warning { border-left-color: #d97706; }
+.hibira-toast-error { border-left-color: #dc2626; }
+.hibira-toast-close { position: absolute; top: 6px; right: 8px; appearance: none; border: 0; background: none; color: var(--hibira-muted); font-size: 18px; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  tr.hibira-flash > td, tr.hibira-flash > th { transition: none; }
+}

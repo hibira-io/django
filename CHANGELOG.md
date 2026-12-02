@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Live Django admin (`django_hibira.live_admin` + `LiveAdminMiddleware`), for the stock admin and django-unfold without template overrides: who's online, avatars of others on the same page, edit locks on change forms (first editor holds it, others are read-only until they leave, "Edit anyway" to override), a banner when a record is saved or deleted elsewhere, change lists that refresh in place and highlight changed rows, and `notify()` toasts. `changed()` for bulk updates. Settings in `HIBIRA["ADMIN"]`; `hibira_live` / `hibira_lock` on a `ModelAdmin` to opt out.
+- `window.Hibira.authParams` adds fields to the `/hibira/auth` request for a channel.
+
 ## 0.4.0
 
 - Waiting rooms: `WAITING_ROOM_FAIL_OPEN` (off by default) lets visitors without a pass through when the Hibira waiting page can't be reached (timeout, network error or 5xx, checked with a 1.5 s timeout and cached 15 s). `request.hibira_fail_open` marks those requests; `@waiting_room(..., fail_open=True)` turns it on per view.
