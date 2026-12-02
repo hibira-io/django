@@ -302,32 +302,58 @@ record, both save, and the second save quietly undoes the first. A change
 list stays as it was until someone reloads it.
 
 `django_hibira.live_admin` fixes that for the stock admin and for themes such
-as [django-unfold](https://github.com/unfoldadmin/django-unfold), with no
-template overrides:
+as [django-unfold](https://github.com/unfoldadmin/django-unfold). Add one app
+and one middleware ([Setup](#setup)); there are no templates to override and
+nothing to build.
 
-- **Who's online.** A count next to the user menu, and the list of everyone
-  who has the admin open.
-- **Who's here.** Avatars of everyone else on the same page.
-- **Edit locks.** The first person on a change form edits it. Anyone who
-  opens it after them sees who is editing, and the form's fields and save
-  buttons are off until that person leaves, when it unlocks by itself.
-  "Edit anyway" is there when it's needed. No lock table and no heartbeat
-  polling: a closed tab gives the record up at once.
-- **Saved by someone else.** A change form says so when the record is saved
-  or deleted somewhere else (another admin, an API, a Celery task, the
-  shell), with a Reload button.
-- **Live change lists.** Lists refresh in place when rows are added, saved or
-  deleted, and the changed rows light up. While someone has rows ticked or is
-  typing in a list-editable field, a "3 rows changed · Refresh" pill waits
-  instead.
-- **Toasts.** `notify(user, "...")` from anywhere in your code shows a toast
-  on every admin page that user has open.
+### Who's online
 
-| Edit lock (stock admin) | Edit lock (django-unfold, dark) |
-| --- | --- |
-| ![Mei Lin is editing this product; saving is off until she leaves](docs/admin/classic-lock.png) | ![The same lock banner in django-unfold's dark theme](docs/admin/unfold-dark-lock.png) |
-| **Live change list** | **Who's online** |
-| ![The product list refreshed on its own and the changed row is highlighted](docs/admin/classic-list-flash.png) | ![Three people online, listed under the online count](docs/admin/unfold-online.png) |
+A count next to the user menu shows how many people have the admin open.
+Click it for the list. A closed tab drops out at once, with no `last_seen`
+writes and no polling.
+
+![Three people online, listed under the online count in django-unfold](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/unfold-online.png)
+
+### Who's here and edit locks
+
+Avatars show everyone else on the same page. On a change form, the first
+person to open it holds the edit lock: everyone who comes later sees who is
+editing, and the form's fields and save buttons stay off so nobody saves over
+anyone. When the editor leaves, the form unlocks by itself and says so.
+"Edit anyway" is there for when it's needed. Only users with change
+permission take the lock; view-only users are shown but never hold it.
+
+![Mei Lin is editing this product, so saving is off for Ken until she leaves](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/classic-lock.png)
+
+The same lock in django-unfold's dark theme:
+
+![The lock banner in django-unfold, dark theme](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/unfold-dark-lock.png)
+
+### Saved by someone else
+
+When the record on a change form is saved or deleted anywhere else (another
+admin, an API view, a Celery task, the shell), the form says who and when,
+with a Reload button, before anyone edits a stale copy.
+
+![Mei Lin saved this product just now; reload to see the changes before you edit](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/unfold-saved-by.png)
+
+### Live change lists
+
+Change lists refresh in place when rows are added, saved or deleted, and the
+changed rows light up for a moment. Filters, search, sorting and paging stay
+as they were, and the action checkboxes keep working. If someone has rows
+ticked or is typing in a list-editable field, a "3 rows changed · Refresh"
+pill waits instead of pulling the list from under them.
+
+![The product list refreshed on its own after a colleague saved; the changed row is highlighted](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/classic-list-flash.png)
+
+### Toasts
+
+`notify(user, "...")` from a view, a signal, a Celery task or the shell shows
+a toast on every admin page that user has open, with a title, a level and an
+optional link.
+
+![A New order toast in the corner of the admin](https://raw.githubusercontent.com/hibira-io/django/main/docs/admin/classic-toast.png)
 
 ### Setup
 
