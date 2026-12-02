@@ -61,6 +61,8 @@ DEFAULTS: dict[str, Any] = {
     # answer within WAITING_ROOM_FAIL_OPEN_TIMEOUT seconds (or answers 5xx).
     "WAITING_ROOM_FAIL_OPEN": False,
     "WAITING_ROOM_FAIL_OPEN_TIMEOUT": 1.5,
+    # Live Django admin (django_hibira.live_admin): {"LOCKS": False, ...}.
+    "ADMIN": {},
     # False turns every broadcast and trigger into a no-op (handy for
     # management commands and data migrations). None means "on when the
     # credentials are set".
@@ -92,6 +94,7 @@ class Settings:
     livechat_identity_secret: str | None = None
     waiting_room_fail_open: bool = False
     waiting_room_fail_open_timeout: float = 1.5
+    admin: dict[str, Any] | None = None
 
     @property
     def configured(self) -> bool:
@@ -179,4 +182,5 @@ def get_settings() -> Settings:
         livechat_identity_secret=_blank(_raw("LIVECHAT_IDENTITY_SECRET", user)),
         waiting_room_fail_open=str(_raw("WAITING_ROOM_FAIL_OPEN", user)).lower() not in FALSE | {"none", ""},
         waiting_room_fail_open_timeout=float(_raw("WAITING_ROOM_FAIL_OPEN_TIMEOUT", user)),
+        admin=dict(_raw("ADMIN", user) or {}),
     )

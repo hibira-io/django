@@ -14,6 +14,7 @@
   var client = null
   var streams = new Map() // channel name -> { channel, elements, signed, timer }
   var refreshTimer = null
+  var authParams = {} // channel name -> extra fields posted to /hibira/auth
 
   function meta(name) {
     var el = document.querySelector('meta[name="' + name + '"]')
@@ -37,6 +38,8 @@
       body.set("signed_stream_name", stream.signed)
     } else {
       endpoint = meta("hibira-auth-endpoint") || "/hibira/auth"
+      var extra = authParams[params.channelName]
+      if (extra) Object.keys(extra).forEach(function (k) { body.set(k, String(extra[k])) })
       var token = csrfToken()
       if (token) headers["X-CSRFToken"] = token
     }
@@ -221,5 +224,5 @@
 
   if (!customElements.get("hibira-stream")) customElements.define("hibira-stream", HibiraStreamElement)
 
-  window.Hibira = { client: getClient, socketId: socketId, apply: apply }
+  window.Hibira = { client: getClient, socketId: socketId, apply: apply, authParams: authParams }
 })()
