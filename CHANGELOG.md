@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Live Chat's widget script now loads from `https://api.hibira.io/live-chat/w/v1.js`, Live Chat's new address. The old `https://chat.hibira.io/w/v1.js` keeps working; sites with a Content Security Policy should allow `https://api.hibira.io`.
+
 ## 0.5.0
 
 - Live Django admin (`django_hibira.live_admin` + `LiveAdminMiddleware`), for the stock admin and django-unfold without template overrides: who's online, avatars of others on the same page, edit locks on change forms (first editor holds it, others are read-only until they leave, "Edit anyway" to override), a banner when a record is saved or deleted elsewhere, change lists that refresh in place and highlight changed rows, and `notify()` toasts. `changed()` for bulk updates. Settings in `HIBIRA["ADMIN"]`; `hibira_live` / `hibira_lock` on a `ModelAdmin` to opt out.
