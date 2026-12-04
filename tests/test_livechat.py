@@ -33,7 +33,7 @@ def test_nothing_without_a_workspace():
 def test_anonymous_visitor_and_options():
     html = render(AnonymousUser(), "{% hibira_live_chat color='#0a7' lang='ja' launcher=False %}")
     assert html == (
-        '<script src="https://chat.hibira.io/w/v1.js" data-workspace="ws_1" data-color="#0a7"'
+        '<script src="https://api.hibira.io/live-chat/w/v1.js" data-workspace="ws_1" data-color="#0a7"'
         ' data-lang="ja" data-launcher="none" async></script>'
     )
 

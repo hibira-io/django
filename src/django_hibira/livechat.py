@@ -15,7 +15,7 @@ from typing import Any
 
 from .conf import get_settings
 
-SCRIPT_URL = "https://chat.hibira.io/w/v1.js"
+SCRIPT_URL = "https://api.hibira.io/live-chat/w/v1.js"
 
 
 def user_hash(identity_secret: str, user_id: Any) -> str:
