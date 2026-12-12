@@ -63,6 +63,8 @@ DEFAULTS: dict[str, Any] = {
     "WAITING_ROOM_FAIL_OPEN_TIMEOUT": 1.5,
     # Live Django admin (django_hibira.live_admin): {"LOCKS": False, ...}.
     "ADMIN": {},
+    # Customer-managed chat (django_hibira.chat): {"URL_PREFIX": ..., ...}.
+    "CHAT": {},
     # False turns every broadcast and trigger into a no-op (handy for
     # management commands and data migrations). None means "on when the
     # credentials are set".
@@ -95,6 +97,7 @@ class Settings:
     waiting_room_fail_open: bool = False
     waiting_room_fail_open_timeout: float = 1.5
     admin: dict[str, Any] | None = None
+    chat: dict[str, Any] | None = None
 
     @property
     def configured(self) -> bool:
@@ -183,4 +186,5 @@ def get_settings() -> Settings:
         waiting_room_fail_open=str(_raw("WAITING_ROOM_FAIL_OPEN", user)).lower() not in FALSE | {"none", ""},
         waiting_room_fail_open_timeout=float(_raw("WAITING_ROOM_FAIL_OPEN_TIMEOUT", user)),
         admin=dict(_raw("ADMIN", user) or {}),
+        chat=dict(_raw("CHAT", user) or {}),
     )

@@ -58,6 +58,10 @@ def channel_auth(request: HttpRequest) -> HttpResponse:
 
         result = authorize_admin(request, channel)
         return _sign(channel, socket_id, result)
+    if _is_chat_channel(channel):
+        from .chat.channels import authorize as authorize_chat
+
+        return _sign(channel, socket_id, authorize_chat(request, channel))
     authorize = get_settings().authorize_channel
     if authorize is None or streams.is_stream_channel(channel):
         return HttpResponseForbidden()
@@ -72,6 +76,14 @@ def _is_live_admin_channel(channel: str) -> bool:
 
     return channel.startswith(("private-hibira-admin-", "presence-hibira-admin-")) and apps.is_installed(
         "django_hibira.live_admin"
+    )
+
+
+def _is_chat_channel(channel: str) -> bool:
+    from django.apps import apps
+
+    return channel.startswith(("private-chat.", "presence-chat.", "private-chat-user.")) and apps.is_installed(
+        "django_hibira.chat"
     )
 
 
