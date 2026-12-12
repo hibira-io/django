@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## Unreleased (0.6.0)
 
+- **Chat in your own database** (`django_hibira.chat`): a customer-managed chat backend that implements the shared customer-managed chat spec v1.1 (hibira-io/chat-ui `spec/`). Conversations (direct and group), members and roles, messages (idempotent `client_id`, gap-free `seq`, sync with `after` + `since_rev`, history, edit, delete, replies, mentions, system messages, search), read receipts and unread counts, reactions and attachments on your `STORAGES` backend, all through the Django ORM with your users. Hints (`seq`/`rev` only, never message text) go through a transactional outbox: published after commit, retried by `manage.py hibira_chat_outbox` with leases, exponential backoff and a dead letter. Channel auth for `private-chat.*`, `presence-chat.*` and `private-chat-user.*` through `/hibira/auth` and `<prefix>/auth`. Tenant scoping, policy hook, rate limits, Django admin, `hibira_chat_install` and `hibira_chat_prune`. Passes the conformance suite on SQLite, PostgreSQL and MySQL in CI.
 - Live Chat's widget script now loads from `https://api.hibira.io/live-chat/w/v1.js`, Live Chat's new address. The old `https://chat.hibira.io/w/v1.js` keeps working; sites with a Content Security Policy should allow `https://api.hibira.io`.
 
 ## 0.5.0

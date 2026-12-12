@@ -27,3 +27,64 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install "Django~=${{ matrix.django }}.0" -e ".[test]"
       - run: pytest
+      - name: Migrations match the models
+        run: DJANGO_SETTINGS_MODULE=tests.settings PYTHONPATH=.:src python -m django makemigrations --check --dry-run hibira_chat
+
+  # Customer-managed chat against the cross-framework conformance suite
+  # (hibira-io/chat-ui spec/conformance), on each database.
+  conformance:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres, mysql]
+    name: Chat conformance (${{ matrix.db }})
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: chat }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: chat }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -proot" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CHAT_DB: ${{ matrix.db }}
+      DJANGO_SETTINGS_MODULE: tests.conformance_settings
+      PYTHONPATH: .:src
+      # Pinned to the spec commit; move to a tag once chat-ui 0.7.0 is released.
+      CHAT_SPEC_REF: 55cbb60882a16f2874409ad56aa1f592f5f8dafc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hibira-io/chat-ui
+          ref: ${{ env.CHAT_SPEC_REF }}
+          path: .chat-ui
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: pip install "Django~=5.2.0" -e ".[test]" "psycopg[binary]" pymysql
+      - run: python -m django migrate -v0 && python -m django seed_chat_users
+      - name: Start the server
+        run: |
+          python -m django runserver 127.0.0.1:8000 --noreload > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8000/api/chat/me -H 'Authorization: Bearer test-alice' && break; sleep 1; done
+      - name: Conformance suite
+        env:
+          CHAT_BASE_URL: http://127.0.0.1:8000/api/chat
+          CHAT_AUTH_URL: http://127.0.0.1:8000/api/chat/auth
+          CHAT_TOKEN_A: test-alice
+          CHAT_TOKEN_B: test-bob
+          CHAT_TOKEN_C: test-carol
+          CHAT_TOKEN_T: test-tina
+        run: node --test --test-reporter=spec .chat-ui/spec/conformance/conformance.test.mjs
+      - name: Outbox holds the hints (published later by the worker)
+        run: python -m django hibira_chat_outbox --status
+      - if: failure()
+        run: cat server.log

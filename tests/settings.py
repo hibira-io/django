@@ -12,6 +12,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_hibira",
     "django_hibira.live_admin",
+    "django_hibira.chat",
     "tests.liveapp",
     "tests.adminapp",
 ]
